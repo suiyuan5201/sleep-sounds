@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>白噪音助眠 - 免费在线助眠音效 | Sleep Sounds</title>
+  <meta name="description" content="免费在线白噪音助眠工具，雨声、海浪、森林、篝火等自然音效，帮助睡眠放松。Free online sleep sounds and white noise.">
+  <meta name="keywords" content="白噪音,助眠,睡眠音乐,雨声,海浪声,自然音效,放松,冥想,white noise,sleep sounds,rain,ocean">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2030154790924322" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="index.html" class="logo">🌙 白噪音助眠 SleepSounds</a>
+  </nav>
+  <div class="hero">
+    <h1>🌙 白噪音助眠</h1>
+    <p>混合多种自然音效，打造你的完美睡眠环境<br>Mix natural sounds for perfect sleep</p>
+  </div>
+  <div class="container">
+    <div class="visualizer" id="visualizer"></div>
+    <div class="controls">
+      <button class="ctrl-btn" id="playBtn" onclick="toggleMaster()">▶</button>
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--text-light);margin-bottom:4px">总音量 Master</div>
+        <input type="range" id="masterVol" min="0" max="100" value="70" oninput="setMasterVol(this.value)" style="width:150px">
+      </div>
+    </div>
+    <div class="timer-section">
+      <div style="font-size:13px;color:var(--text-light);margin-bottom:8px">⏱ 定时关闭 Sleep Timer</div>
+      <div class="timer-presets">
+        <button class="timer-btn" onclick="setTimer(0,this)">关闭 Off</button>
+        <button class="timer-btn" onclick="setTimer(15,this)">15分钟</button>
+        <button class="timer-btn" onclick="setTimer(30,this)">30分钟</button>
+        <button class="timer-btn" onclick="setTimer(60,this)">1小时</button>
+        <button class="timer-btn" onclick="setTimer(120,this)">2小时</button>
+      </div>
+      <div class="timer-display" id="timerDisplay" style="display:none">00:00</div>
+    </div>
+    <div class="category-tabs">
+      <span class="cat-tab active" onclick="filterCat('all',this)">全部 All</span>
+      <span class="cat-tab" onclick="filterCat('nature',this)">自然 Nature</span>
+      <span class="cat-tab" onclick="filterCat('weather',this)">天气 Weather</span>
+      <span class="cat-tab" onclick="filterCat('urban',this)">城市 Urban</span>
+      <span class="cat-tab" onclick="filterCat('ambient',this)">氛围 Ambient</span>
+    </div>
+    <div class="sound-grid" id="soundGrid"></div>
+    <div class="ad-placeholder">广告位 - Google AdSense</div>
+  </div>
+  <footer class="footer">白噪音助眠 SleepSounds © 2024 | 帮助你更好入睡</footer>
+  <script>
+  // Web Audio API based sound generation (no external audio files needed!)
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  let audioCtx,masterGain;
+  let isPlaying=false;
+  let activeSounds={};
+  let timerInterval,timerSeconds=0;
+
+  const SOUNDS=[
+    {id:'rain',name:'雨声 Rain',icon:'🌧️',cat:'weather'},
+    {id:'thunder',name:'雷声 Thunder',icon:'⛈️',cat:'weather'},
+    {id:'wind',name:'风声 Wind',icon:'💨',cat:'weather'},
+    {id:'ocean',name:'海浪 Ocean',icon:'🌊',cat:'nature'},
+    {id:'river',name:'溪流 River',icon:'🏞️',cat:'nature'},
+    {id:'forest',name:'森林 Forest',icon:'🌲',cat:'nature'},
+    {id:'birds',name:'鸟鸣 Birds',icon:'🐦',cat:'nature'},
+    {id:'crickets',name:'虫鸣 Crickets',icon:'🦗',cat:'nature'},
+    {id:'fire',name:'篝火 Fire',icon:'🔥',cat:'ambient'},
+    {id:'whitenoise',name:'白噪音 White',icon:'📻',cat:'ambient'},
+    {id:'pinknoise',name:'粉噪音 Pink',icon:'🎀',cat:'ambient'},
+    {id:'brownnoise',name:'褐噪音 Brown',icon:'🟤',cat:'ambient'},
+    {id:'cafe',name:'咖啡馆 Café',icon:'☕',cat:'urban'},
+    {id:'keyboard',name:'键盘声 Typing',icon:'⌨️',cat:'urban'},
+    {id:'train',name:'火车 Train',icon:'🚂',cat:'urban'},
+    {id:'fan',name:'风扇 Fan',icon:'🌀',cat:'urban'},
+    {id:'heartbeat',name:'心跳 Heart',icon:'💓',cat:'ambient'},
+    {id:'singing_bowl',name:'颂钵 Bowl',icon:'🔔',cat:'ambient'},
+  ];
+
+  function initAudio(){
+    if(audioCtx)return;
+    audioCtx=new AudioCtx();
+    masterGain=audioCtx.createGain();
+    masterGain.gain.value=0.7;
+    masterGain.connect(audioCtx.destination);
+  }
+
+  // Noise generators using Web Audio API
+  function createNoiseNode(type){
+    const bufferSize=2*audioCtx.sampleRate;
+    const buffer=audioCtx.createBuffer(1,bufferSize,audioCtx.sampleRate);
+    const data=buffer.getChannelData(0);
+
+    if(type==='white'){
+      for(let i=0;i<bufferSize;i++)data[i]=Math.random()*2-1;
+    }else if(type==='pink'){
+      let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for(let i=0;i<bufferSize;i++){
+        const white=Math.random()*2-1;
+        b0=0.99886*b0+white*0.0555179;
+        b1=0.99332*b1+white*0.0750759;
+        b2=0.96900*b2+white*0.1538520;
+        b3=0.86650*b3+white*0.3104856;
+        b4=0.55000*b4+white*0.5329522;
+        b5=-0.7616*b5-white*0.0168980;
+        data[i]=(b0+b1+b2+b3+b4+b5+b6+white*0.5362)*0.11;
+        b6=white*0.115926;
+      }
+    }else if(type==='brown'){
+      let last=0;
+      for(let i=0;i<bufferSize;i++){
+        const white=Math.random()*2-1;
+        data[i]=(last+0.02*white)/1.02;
+        last=data[i];data[i]*=3.5;
+      }
+    }
+    const source=audioCtx.createBufferSource();
+    source.buffer=buffer;source.loop=true;
+    return source;
+  }
+
+  function createSoundNodes(id){
+    const gain=audioCtx.createGain();
+    gain.gain.value=0.5;
+    gain.connect(masterGain);
+
+    let source;
+    switch(id){
+      case'whitenoise':source=createNoiseNode('white');break;
+      case'pinknoise':source=createNoiseNode('pink');break;
+      case'brownnoise':source=createNoiseNode('brown');break;
+      case'rain':
+        source=createNoiseNode('pink');
+        const rainFilter=audioCtx.createBiquadFilter();
+        rainFilter.type='bandpass';rainFilter.frequency.value=3000;rainFilter.Q.value=0.5;
+        source.connect(rainFilter);rainFilter.connect(gain);source.start();
+        return{source,gain,filter:rainFilter};
+      case'thunder':
+        source=createNoiseNode('brown');
+        const thFilter=audioCtx.createBiquadFilter();
+        thFilter.type='lowpass';thFilter.frequency.value=200;thFilter.Q.value=1;
+        source.connect(thFilter);thFilter.connect(gain);source.start();
+        return{source,gain,filter:thFilter};
+      case'wind':
+        source=createNoiseNode('brown');
+        const windFilter=audioCtx.createBiquadFilter();
+        windFilter.type='bandpass';windFilter.frequency.value=800;windFilter.Q.value=0.3;
+        source.connect(windFilter);windFilter.connect(gain);source.start();
+        return{source,gain,filter:windFilter};
+      case'ocean':
+        source=createNoiseNode('brown');
+        const oceanFilter=audioCtx.createBiquadFilter();
+        oceanFilter.type='lowpass';oceanFilter.frequency.value=500;
+        source.connect(oceanFilter);oceanFilter.connect(gain);source.start();
+        return{source,gain,filter:oceanFilter};
+      case'river':
+        source=createNoiseNode('white');
+        const riverFilter=audioCtx.createBiquadFilter();
+        riverFilter.type='bandpass';riverFilter.frequency.value=5000;riverFilter.Q.value=0.8;
+        source.connect(riverFilter);riverFilter.connect(gain);source.start();
+        return{source,gain,filter:riverFilter};
+      case'forest':
+        source=createNoiseNode('pink');
+        const forestFilter=audioCtx.createBiquadFilter();
+        forestFilter.type='bandpass';forestFilter.frequency.value=2000;forestFilter.Q.value=0.2;
+        source.connect(forestFilter);forestFilter.connect(gain);source.start();
+        return{source,gain,filter:forestFilter};
+      case'birds':
+        source=createNoiseNode('white');
+        const birdFilter=audioCtx.createBiquadFilter();
+        birdFilter.type='highpass';birdFilter.frequency.value=4000;
+        source.connect(birdFilter);birdFilter.connect(gain);source.start();
+        return{source,gain,filter:birdFilter};
+      case'crickets':
+        source=createNoiseNode('white');
+        const cFilter=audioCtx.createBiquadFilter();
+        cFilter.type='bandpass';cFilter.frequency.value=6000;cFilter.Q.value=5;
+        source.connect(cFilter);cFilter.connect(gain);source.start();
+        return{source,gain,filter:cFilter};
+      case'fire':
+        source=createNoiseNode('brown');
+        const fireFilter=audioCtx.createBiquadFilter();
+        fireFilter.type='bandpass';fireFilter.frequency.value=1500;fireFilter.Q.value=0.5;
+        source.connect(fireFilter);fireFilter.connect(gain);source.start();
+        return{source,gain,filter:fireFilter};
+      case'cafe':
+        source=createNoiseNode('pink');
+        const cafeFilter=audioCtx.createBiquadFilter();
+        cafeFilter.type='bandpass';cafeFilter.frequency.value=1000;cafeFilter.Q.value=0.3;
+        source.connect(cafeFilter);cafeFilter.connect(gain);source.start();
+        return{source,gain,filter:cafeFilter};
+      case'keyboard':
+        source=createNoiseNode('white');
+        const kbFilter=audioCtx.createBiquadFilter();
+        kbFilter.type='bandpass';kbFilter.frequency.value=4000;kbFilter.Q.value=3;
+        const kbGain2=audioCtx.createGain();kbGain2.gain.value=0.3;
+        source.connect(kbFilter);kbFilter.connect(kbGain2);kbGain2.connect(gain);source.start();
+        return{source,gain,filter:kbFilter};
+      case'train':
+        source=createNoiseNode('brown');
+        const trainFilter=audioCtx.createBiquadFilter();
+        trainFilter.type='lowpass';trainFilter.frequency.value=300;
+        source.connect(trainFilter);trainFilter.connect(gain);source.start();
+        return{source,gain,filter:trainFilter};
+      case'fan':
+        source=createNoiseNode('pink');
+        const fanFilter=audioCtx.createBiquadFilter();
+        fanFilter.type='lowpass';fanFilter.frequency.value=1500;
+        source.connect(fanFilter);fanFilter.connect(gain);source.start();
+        return{source,gain,filter:fanFilter};
+      case'heartbeat':
+        source=createNoiseNode('brown');
+        const hbFilter=audioCtx.createBiquadFilter();
+        hbFilter.type='lowpass';hbFilter.frequency.value=80;hbFilter.Q.value=5;
+        source.connect(hbFilter);hbFilter.connect(gain);source.start();
+        return{source,gain,filter:hbFilter};
+      case'singing_bowl':
+        source=createNoiseNode('pink');
+        const sbFilter=audioCtx.createBiquadFilter();
+        sbFilter.type='bandpass';sbFilter.frequency.value=800;sbFilter.Q.value=10;
+        source.connect(sbFilter);sbFilter.connect(gain);source.start();
+        return{source,gain,filter:sbFilter};
+      default:source=createNoiseNode('white');
+    }
+    source.connect(gain);source.start();
+    return{source,gain};
+  }
+
+  function toggleSound(id){
+    initAudio();
+    if(activeSounds[id]){
+      activeSounds[id].source.stop();
+      delete activeSounds[id];
+    }else{
+      activeSounds[id]=createSoundNodes(id);
+      if(!isPlaying){isPlaying=true;document.getElementById('playBtn').textContent='⏸';document.getElementById('playBtn').classList.add('active');}
+    }
+    if(Object.keys(activeSounds).length===0){isPlaying=false;document.getElementById('playBtn').textContent='▶';document.getElementById('playBtn').classList.remove('active');}
+    renderGrid();
+    updateVisualizer();
+  }
+
+  function toggleMaster(){
+    initAudio();
+    if(isPlaying){
+      // pause all
+      Object.values(activeSounds).forEach(s=>s.source.stop());
+      activeSounds={};isPlaying=false;
+      document.getElementById('playBtn').textContent='▶';
+      document.getElementById('playBtn').classList.remove('active');
+    }else{
+      document.getElementById('playBtn').textContent='⏸';
+      document.getElementById('playBtn').classList.add('active');
+      isPlaying=true;
+    }
+    renderGrid();updateVisualizer();
+  }
+
+  function setMasterVol(val){
+    if(masterGain)masterGain.gain.value=val/100;
+  }
+
+  function setSoundVol(id,val){
+    if(activeSounds[id])activeSounds[id].gain.gain.value=val/100;
+  }
+
+  function setTimer(minutes,btn){
+    document.querySelectorAll('.timer-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    clearInterval(timerInterval);
+    if(minutes===0){document.getElementById('timerDisplay').style.display='none';return;}
+    timerSeconds=minutes*60;
+    document.getElementById('timerDisplay').style.display='block';
+    updateTimerDisplay();
+    timerInterval=setInterval(()=>{
+      timerSeconds--;
+      if(timerSeconds<=0){
+        clearInterval(timerInterval);
+        // stop all sounds
+        Object.values(activeSounds).forEach(s=>s.source.stop());
+        activeSounds={};isPlaying=false;
+        document.getElementById('playBtn').textContent='▶';
+        document.getElementById('playBtn').classList.remove('active');
+        document.getElementById('timerDisplay').style.display='none';
+        renderGrid();
+      }else{updateTimerDisplay();}
+    },1000);
+  }
+
+  function updateTimerDisplay(){
+    const m=Math.floor(timerSeconds/60),s=timerSeconds%60;
+    document.getElementById('timerDisplay').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  }
+
+  // Visualizer
+  function updateVisualizer(){
+    const viz=document.getElementById('visualizer');
+    const count=30;
+    if(Object.keys(activeSounds).length===0){
+      viz.innerHTML=Array(count).fill('<div class="viz-bar" style="height:2px"></div>').join('');
+      return;
+    }
+    // animate
+    if(!viz.dataset.animating){
+      viz.dataset.animating='1';
+      function animViz(){
+        if(Object.keys(activeSounds).length===0){viz.dataset.animating='';return;}
+        viz.innerHTML=Array(count).fill(0).map(()=>{
+          const h=5+Math.random()*40;
+          return`<div class="viz-bar" style="height:${h}px"></div>`;
+        }).join('');
+        requestAnimationFrame(animViz);
+      }
+      animViz();
+    }
+  }
+
+  // Render
+  let currentCat='all';
+  function filterCat(cat,el){
+    currentCat=cat;
+    document.querySelectorAll('.cat-tab').forEach(t=>t.classList.remove('active'));
+    el.classList.add('active');
+    renderGrid();
+  }
+
+  function renderGrid(){
+    const list=currentCat==='all'?SOUNDS:SOUNDS.filter(s=>s.cat===currentCat);
+    document.getElementById('soundGrid').innerHTML=list.map(s=>{
+      const active=!!activeSounds[s.id];
+      return`<div class="sound-card ${active?'active':''}" onclick="toggleSound('${s.id}')">
+        <span class="sound-icon">${s.icon}</span>
+        <div class="sound-name">${s.name}</div>
+        ${active?`<input type="range" class="volume-slider" min="0" max="100" value="${Math.round((activeSounds[s.id]?.gain.gain.value||0.5)*100)}" onclick="event.stopPropagation()" oninput="setSoundVol('${s.id}',this.value)">`:''}
+      </div>`;
+    }).join('');
+  }
+
+  // Init
+  renderGrid();
+  document.getElementById('visualizer').innerHTML=Array(30).fill('<div class="viz-bar" style="height:2px"></div>').join('');
+  </script>
+</body>
+</html>
