@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sleep-sounds-site.netlify.app/sitemap.xml
+Sitemap: https://regal-brigadeiros-10b780.netlify.app/sitemap.xml
